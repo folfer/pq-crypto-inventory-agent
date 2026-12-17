@@ -1,0 +1,2149 @@
+{
+ "label": "deepseek/deepseek-flash",
+ "date": "2026-12-17T12-05-42",
+ "runs": [
+  {
+   "summary": "Audited 51 findings across 8 files (Python, Go, TypeScript/JS, PHP, Java) and recorded a recommendation for each: 12 P0, 18 P1, 20 P2, 1 P3. The 12 P0s are all key establishment or key transport — ECDH/X25519/DH agreements in every language plus four RSA-OAEP/publicEncrypt key-transport sites (card tokens, bank sealing, data-key wrapping, Java keyTransport) and the TLS CurvePreferences in internal/tlsutil/tls.go — which are the harvest-now-decrypt-later exposures and should be migrated to ML-KEM-768 hybrids first. The 18 P1s are RSA/ECDSA/EdDSA/DSA signing keys and RS256/ES256 JWTs, including three partner- or device-facing trust roots that need distribution lead time. The P2s are classically weak primitives broken today: MD5/SHA-1 (two of them password storage, F004 and F027, which must move to Argon2id) and DES/3DES. Two things worth routing beyond the PQC plan: internal/tlsutil/tls.go already imports crypto/mlkem, exposes mlkem.GenerateKey768() and has a ModernConfig() using tls.X25519MLKEM768, so the TLS and ephemeral-key fixes are nearly one-liners against an existing in-repo pattern; and src/auth/jwt.ts signs with RS256 while verifyToken only accepts ES256, which is a live authentication bug independent of quantum. Where a language ecosystem lacks ML-KEM/ML-DSA I flagged the dependency explicitly (Go stdlib has ML-KEM but not ML-DSA, PyCryptodome and jsonwebtoken/firebase-php-jwt have neither, WebCrypto and node:crypto are release-dependent) rather than assuming an API exists.",
+   "findings": [
+    {
+     "id": "F001",
+     "file": "app/legacy_crypto.py",
+     "line": 6,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 1024,
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "RSA-1024 is already breakable classically",
+     "snippet": "return RSA.generate(1024)"
+    },
+    {
+     "id": "F002",
+     "file": "app/legacy_crypto.py",
+     "line": 10,
+     "family": "DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return DES.new(key, DES.MODE_ECB)"
+    },
+    {
+     "id": "F003",
+     "file": "app/legacy_crypto.py",
+     "line": 14,
+     "family": "DSA",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return DSA.generate(2048)"
+    },
+    {
+     "id": "F004",
+     "file": "app/legacy_crypto.py",
+     "line": 19,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return hashlib.md5(password.encode()).hexdigest()"
+    },
+    {
+     "id": "F005",
+     "file": "app/payments.py",
+     "line": 15,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return rsa.generate_private_key(public_exponent=65537, key_size=2048)"
+    },
+    {
+     "id": "F006",
+     "file": "app/payments.py",
+     "line": 21,
+     "family": "RSA",
+     "variant": "RSA-OAEP",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None),"
+    },
+    {
+     "id": "F007",
+     "file": "app/payments.py",
+     "line": 26,
+     "family": "EC",
+     "use": "keygen",
+     "curve": "SECP384R1",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return ec.generate_private_key(ec.SECP384R1())"
+    },
+    {
+     "id": "F008",
+     "file": "app/payments.py",
+     "line": 30,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return private_key.exchange(ec.ECDH(), peer_public_key)"
+    },
+    {
+     "id": "F009",
+     "file": "app/payments.py",
+     "line": 34,
+     "family": "ECDH",
+     "variant": "X25519",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return X25519PrivateKey.generate()"
+    },
+    {
+     "id": "F010",
+     "file": "app/payments.py",
+     "line": 38,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return hashlib.sha1(data).hexdigest()"
+    },
+    {
+     "id": "F011",
+     "file": "app/payments.py",
+     "line": 47,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return Cipher(algorithms.TripleDES(key), modes.CBC(iv))"
+    },
+    {
+     "id": "F012",
+     "file": "app/payments.py",
+     "line": 51,
+     "family": "ECDSA",
+     "variant": "ES256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return jwt.encode(claims, key, algorithm=\"ES256\")"
+    },
+    {
+     "id": "F013",
+     "file": "internal/tlsutil/tls.go",
+     "line": 22,
+     "family": "ECDH",
+     "variant": "X25519",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "tls.X25519,"
+    },
+    {
+     "id": "F014",
+     "file": "internal/tlsutil/tls.go",
+     "line": 23,
+     "family": "ECDH",
+     "variant": "P-256",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "tls.CurveP256,"
+    },
+    {
+     "id": "F015",
+     "file": "internal/tlsutil/tls.go",
+     "line": 33,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return rsa.GenerateKey(rand.Reader, 2048)"
+    },
+    {
+     "id": "F016",
+     "file": "internal/tlsutil/tls.go",
+     "line": 37,
+     "family": "ECDSA",
+     "use": "signature",
+     "curve": "P256",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return ecdsa.GenerateKey(elliptic.P256(), rand.Reader)"
+    },
+    {
+     "id": "F017",
+     "file": "internal/tlsutil/tls.go",
+     "line": 41,
+     "family": "EdDSA",
+     "variant": "Ed25519",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return ed25519.GenerateKey(rand.Reader)"
+    },
+    {
+     "id": "F018",
+     "file": "internal/tlsutil/tls.go",
+     "line": 45,
+     "family": "ECDH",
+     "variant": "X25519",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return ecdh.X25519().GenerateKey(rand.Reader)"
+    },
+    {
+     "id": "F019",
+     "file": "internal/tlsutil/tls.go",
+     "line": 53,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return md5.Sum(b)"
+    },
+    {
+     "id": "F020",
+     "file": "internal/tlsutil/tls.go",
+     "line": 57,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "h := sha1.New()"
+    },
+    {
+     "id": "F021",
+     "file": "internal/tlsutil/tls.go",
+     "line": 67,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "_, err := des.NewTripleDESCipher(key)"
+    },
+    {
+     "id": "F022",
+     "file": "src/auth/jwt.ts",
+     "line": 10,
+     "family": "RSA",
+     "variant": "RS256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return jwt.sign({ sub: userId }, privateKey, { algorithm: 'RS256', expiresIn: '15m' });"
+    },
+    {
+     "id": "F023",
+     "file": "src/auth/jwt.ts",
+     "line": 14,
+     "family": "ECDSA",
+     "variant": "ES256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return jwt.verify(token, publicKey, { algorithms: ['ES256'] });"
+    },
+    {
+     "id": "F024",
+     "file": "src/Billing/Signer.php",
+     "line": 13,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "'private_key_type' => OPENSSL_KEYTYPE_RSA,"
+    },
+    {
+     "id": "F025",
+     "file": "src/Billing/Signer.php",
+     "line": 19,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "openssl_sign($xml, $signature, $privateKey, OPENSSL_ALGO_SHA1);"
+    },
+    {
+     "id": "F026",
+     "file": "src/Billing/Signer.php",
+     "line": 25,
+     "family": "RSA",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "openssl_public_encrypt($data, $sealed, $bankPublicKey, OPENSSL_PKCS1_OAEP_PADDING);"
+    },
+    {
+     "id": "F027",
+     "file": "src/Billing/Signer.php",
+     "line": 31,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return md5($password);"
+    },
+    {
+     "id": "F028",
+     "file": "src/Billing/Signer.php",
+     "line": 36,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return sha1($doc);"
+    },
+    {
+     "id": "F029",
+     "file": "src/Billing/Signer.php",
+     "line": 47,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return openssl_encrypt($data, 'des-ede3-cbc', $key, 0, $iv);"
+    },
+    {
+     "id": "F030",
+     "file": "src/Billing/Signer.php",
+     "line": 52,
+     "family": "AES-128",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "low",
+     "note": "fine classically; CNSA 2.0 requires AES-256",
+     "snippet": "return openssl_encrypt($data, 'aes-128-cbc', $key, 0, $iv);"
+    },
+    {
+     "id": "F031",
+     "file": "src/Billing/Signer.php",
+     "line": 57,
+     "family": "RSA",
+     "variant": "RS256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return JWT::encode($claims, $key, 'RS256');"
+    },
+    {
+     "id": "F032",
+     "file": "src/crypto/keys.js",
+     "line": 4,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {"
+    },
+    {
+     "id": "F033",
+     "file": "src/crypto/keys.js",
+     "line": 13,
+     "family": "EC",
+     "use": "keygen",
+     "curve": "P-256",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });"
+    },
+    {
+     "id": "F034",
+     "file": "src/crypto/keys.js",
+     "line": 17,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "const ecdh = crypto.createECDH('prime256v1');"
+    },
+    {
+     "id": "F035",
+     "file": "src/crypto/keys.js",
+     "line": 23,
+     "family": "DH",
+     "use": "key-exchange",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "const dh = crypto.createDiffieHellman(2048);"
+    },
+    {
+     "id": "F036",
+     "file": "src/crypto/keys.js",
+     "line": 28,
+     "family": "RSA",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return crypto.publicEncrypt({ key: recipientPublicKey, oaepHash: 'sha256' }, dataKey);"
+    },
+    {
+     "id": "F037",
+     "file": "src/crypto/keys.js",
+     "line": 32,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return crypto.createHash('md5').update(input).digest('hex');"
+    },
+    {
+     "id": "F038",
+     "file": "src/crypto/keys.js",
+     "line": 40,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "const cipher = crypto.createCipheriv('des-ede3-cbc', key, iv);"
+    },
+    {
+     "id": "F039",
+     "file": "src/crypto/keys.js",
+     "line": 50,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "curve": "P-384",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-384' }, true, ['deriveBits']);"
+    },
+    {
+     "id": "F040",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 10,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "KeyPairGenerator kpg = KeyPairGenerator.getInstance(\"RSA\");"
+    },
+    {
+     "id": "F041",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 16,
+     "family": "EC",
+     "use": "keygen",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return KeyPairGenerator.getInstance(\"EC\").generateKeyPair();"
+    },
+    {
+     "id": "F042",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 20,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return KeyAgreement.getInstance(\"ECDH\");"
+    },
+    {
+     "id": "F043",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 24,
+     "family": "RSA",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return Signature.getInstance(\"SHA1withRSA\");"
+    },
+    {
+     "id": "F044",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 24,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return Signature.getInstance(\"SHA1withRSA\");"
+    },
+    {
+     "id": "F045",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 28,
+     "family": "ECDSA",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return Signature.getInstance(\"SHA256withECDSA\");"
+    },
+    {
+     "id": "F046",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 32,
+     "family": "RSA",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return Cipher.getInstance(\"RSA/ECB/OAEPWithSHA-256AndMGF1Padding\");"
+    },
+    {
+     "id": "F047",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 36,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return Cipher.getInstance(\"DESede/CBC/PKCS5Padding\");"
+    },
+    {
+     "id": "F048",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 40,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return MessageDigest.getInstance(\"MD5\");"
+    },
+    {
+     "id": "F049",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 48,
+     "family": "DH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return KeyPairGenerator.getInstance(\"DH\").generateKeyPair();"
+    },
+    {
+     "id": "F050",
+     "file": "src/webhooks/verify.ts",
+     "line": 3,
+     "family": "EdDSA",
+     "variant": "Ed25519",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "export const webhookKeys = generateKeyPairSync('ed25519');"
+    },
+    {
+     "id": "F051",
+     "file": "src/webhooks/verify.ts",
+     "line": 11,
+     "family": "RSA",
+     "variant": "RSA-PSS",
+     "use": "signature",
+     "keySize": 4096,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "{ name: 'RSA-PSS', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },"
+    }
+   ],
+   "recommendations": [
+    {
+     "findingId": "F001",
+     "priority": "P1",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768 (or ML-DSA-65 if this key signs)",
+     "hybrid": true,
+     "why": "A 1024-bit RSA modulus is already factorable classically, and any RSA key falls to Shor. The partner key's use cannot be determined from this helper, so it is rated P1 pending confirmation.",
+     "migration": "Retire the 1024-bit key and rotate the partner credential now, regardless of PQC. Then confirm with the partner whether the key is used for signing (-> ML-DSA-65) or key transport (-> ML-KEM-768 hybrid). Neither pycryptodome nor a given `cryptography` release is guaranteed to ship ML-DSA in your pinned version: check, and otherwise use a vetted provider such as liboqs-python bindings."
+    },
+    {
+     "findingId": "F002",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "DES is a 56-bit key and ECB mode leaks plaintext structure (identical blocks produce identical ciphertext). Brute-forceable today, independent of quantum.",
+     "migration": "Replace with PyCryptodome AES: `AES.new(key, AES.MODE_GCM)` with a 32-byte key, a fresh 12-byte nonce per message, and the 16-byte tag stored alongside the ciphertext (encrypt_and_digest / decrypt_and_verify). Re-encrypt the archive.",
+     "patch": "return AES.new(key, AES.MODE_GCM)  # PyCryptodome; 32-byte key, fresh 12-byte nonce, persist auth tag"
+    },
+    {
+     "findingId": "F003",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "DSA private keys are recovered by Shor's algorithm, so a CRQC can forge signatures, and DSA-2048 is also classically marginal. old_signing_key() makes the signing use explicit.",
+     "migration": "Generate an ML-DSA-65 signing key instead. pycryptodome has no ML-DSA; check whether your pinned `cryptography` release ships it, otherwise use liboqs-python or another vetted provider. Re-issue signatures made with the DSA key and keep verification of old signatures only during the transition window."
+    },
+    {
+     "findingId": "F004",
+     "priority": "P2",
+     "replacement": "password-hash",
+     "parameterSet": "Argon2id",
+     "hybrid": false,
+     "why": "An unsalted MD5 of a password is a fast hash: on any database read the passwords are crackable at billions of guesses/sec on commodity GPUs. This is exploitable today and unrelated to quantum.",
+     "migration": "Store passwords with Argon2id via argon2-cffi (`PasswordHasher().hash()` / `.verify()`), or `passlib`'s argon2 scheme. Existing MD5 digests cannot be upgraded in place - force a password reset or rehash on next successful login.",
+     "patch": "from argon2 import PasswordHasher\n\n_pw = PasswordHasher()\n\n\ndef password_digest(password: str) -> str:\n    return _pw.hash(password)  # verify with _pw.verify(stored, password)"
+    },
+    {
+     "findingId": "F005",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "This is the RSA key whose public half appears to feed encrypt_card_token() (F006), a key-transport use - so ciphertext recorded today is decryptable later. If it turns out to be signing-only, this drops to P1 with ML-DSA-65.",
+     "migration": "Generate an ML-KEM-768 key pair for card-token transport and keep an X25519 component in the hybrid during the transition. If your pinned `cryptography` release does not expose ML-KEM, use liboqs-python bindings. Confirm the usage with the payments team before choosing ML-KEM vs ML-DSA."
+    },
+    {
+     "findingId": "F006",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "RSA-OAEP key transport of card tokens: recorded ciphertext can be decrypted once a cryptographically relevant quantum computer exists - textbook harvest-now-decrypt-later, and the payload is payment data.",
+     "migration": "Replace public_key.encrypt(OAEP) with ML-KEM-768 encapsulation to the merchant's ML-KEM public key. Hybridise: combine the ML-KEM shared secret with an X25519/ECDH secret through HKDF-SHA-256 and use the result as an AES-256-GCM key for the card token. Check whether your pinned `cryptography` version ships ML-KEM; if not, use liboqs-python bindings. Data already wrapped under RSA-OAEP should be considered exposed."
+    },
+    {
+     "findingId": "F007",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "terminal_key() produces the SECP384R1 key that shared_secret() (F008) uses for ECDH, so it seeds session keys that are harvest-now-decrypt-later. If the key is in fact used only for signatures this becomes P1 / ML-DSA-65.",
+     "migration": "Have terminal registration generate an ML-KEM-768 key pair for key establishment, alongside an ephemeral X25519 key for the hybrid half. Confirm the purpose with the terminal team; either way P-384 key agreement must be retired."
+    },
+    {
+     "findingId": "F008",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "private_key.exchange(ec.ECDH(), ...) is the key-agreement step: any traffic encrypted under the derived keys and captured today is decryptable once a CRQC exists. No classical ECDH curve helps against that.",
+     "migration": "Derive session keys from ML-KEM-768 encapsulation combined with the existing ECDH secret through HKDF-SHA-256 (hybrid), keeping the classical half until peers support PQ. Note that `cryptography`'s ML-KEM API varies by version - verify, else liboqs-python."
+    },
+    {
+     "findingId": "F009",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768 (ML-KEM-768 + X25519)",
+     "hybrid": true,
+     "why": "ephemeral_x25519() generates the ephemeral key for key agreement; X25519 alone is broken by Shor, so recorded handshakes are harvest-now-decrypt-later.",
+     "migration": "Move the ephemeral to an ML-KEM-768 encapsulation key and combine the shared secret with the X25519 secret via HKDF-SHA-256 (the X25519MLKEM768 construction used in TLS 1.3). `cryptography` docs vary on ML-KEM exposure per release - check your pinned version or use liboqs-python."
+    },
+    {
+     "findingId": "F010",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "SHA-1 is collision-broken classically; here it produces a receipt fingerprint, so two different receipts could be made to share an identifier (chosen-prefix collision). Cheap to fix regardless of quantum.",
+     "migration": "Use hashlib.sha256(data).hexdigest(). If fingerprints are persisted or compared to historic values, version them (e.g. prefix `sha256:`) and re-issue.",
+     "patch": "return hashlib.sha256(data).hexdigest()"
+    },
+    {
+     "findingId": "F011",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "3DES has a 64-bit block vulnerable to Sweet32 and is deprecated by NIST; the CBC mode here is also unauthenticated, so ciphertext can be tampered with undetected.",
+     "migration": "Use PyCryptodome `Cipher(algorithms.AES(key), modes.GCM(iv))` with a 32-byte key, a fresh 12-byte nonce per record, and persist the tag (encryptor.tag). Re-encrypt the vault contents."
+    },
+    {
+     "findingId": "F012",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "Partner JWTs are signed with ES256; an attacker with a CRQC can forge tokens for any claims subject. ECDSA signature forgery only needs the quantum computer at attack time, hence P1.",
+     "migration": "PyJWT has no ML-DSA algorithm. Move partner token signing to a JOSE library that supports the PQ algorithm identifiers (check your pinned version) or dual-sign during the transition. Because these tokens are partner-facing, coordinate the cut-over and keep ES256 verification only for the overlap window."
+    },
+    {
+     "findingId": "F013",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768",
+     "hybrid": true,
+     "why": "CurvePreferences on the server decides the TLS key exchange, so all sessions recorded today are harvest-now-decrypt-later. The file already defines ModernConfig() using tls.X25519MLKEM768, so this is a one-line change.",
+     "migration": "Replace tls.X25519 with tls.X25519MLKEM768 (hybrid: ML-KEM-768 + X25519) in CurvePreferences and raise MinVersion to tls.VersionTLS13. Your ModernConfig() already relies on tls.X25519MLKEM768, so confirm the module builds on Go 1.24+ where crypto/tls exposes it, then have both configs share one definition.",
+     "patch": "\t\t\ttls.X25519MLKEM768,"
+    },
+    {
+     "findingId": "F014",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768",
+     "hybrid": true,
+     "why": "P-256 in the server's CurvePreferences is a quantum-vulnerable key exchange; leaving it alongside a PQ curve only preserves a classical downgrade path.",
+     "migration": "Drop tls.CurveP256 once tls.X25519MLKEM768 is in place (folded into the F013 change). If a second entry is desired for interop, keep only PQ-capable curves."
+    },
+    {
+     "findingId": "F015",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "SigningKey() returns an RSA-2048 key used for signing; signatures produced today can be forged by a CRQC, and the verification key is likely distributed to clients, which needs lead time.",
+     "migration": "Go's standard library ships crypto/mlkem but no ML-DSA - use a vetted implementation such as Cloudflare CIRCL's ML-DSA-65 (verify the pinned version), or SLH-DSA if these signatures must stay verifiable for decades. Dual-sign (RSA + ML-DSA) while clients update, and publish the new public key early."
+    },
+    {
+     "findingId": "F016",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "DeviceKey() is a P-256 signing key for device identity; ECDSA is broken by Shor and device trust anchors have long lifetimes, so replacement needs fleet-wide lead time.",
+     "migration": "Generate ML-DSA-65 device keys (CIRCL or another vetted Go implementation, since crypto/ecdsa has no PQ equivalent) and plan a device re-provisioning / certificate re-issuance campaign. Keep ECDSA verification as a fallback during the rollout."
+    },
+    {
+     "findingId": "F017",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65 (SLH-DSA-SHA2-128s for a long-lived webhook root)",
+     "hybrid": false,
+     "why": "WebhookKey() generates an Ed25519 signing key; EdDSA falls to Shor, letting a CRQC forge webhook payloads.",
+     "migration": "Move to ML-DSA-65 (or SLH-DSA if this is a long-lived root of trust) via a vetted Go implementation such as CIRCL. Add a key id and dual-verify in receivers so the switch does not require a flag day."
+    },
+    {
+     "findingId": "F018",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768 (ML-KEM-768 + X25519)",
+     "hybrid": true,
+     "why": "EphemeralKey() creates an X25519 key for key agreement - harvest-now-decrypt-later. The file already imports crypto/mlkem and defines PostQuantumKey() with mlkem.GenerateKey768(), so the PQ primitive is on hand.",
+     "migration": "Use mlkem.GenerateKey768() (already imported) for encapsulation and derive the session key from the ML-KEM shared secret combined with the existing X25519 secret through HKDF (crypto/hkdf). crypto/mlkem exposes only the KEM, so you write the hybrid combiner yourself - or use TLS with tls.X25519MLKEM768 where that is the transport."
+    },
+    {
+     "findingId": "F019",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "MD5 checksums are collision-forgeable today, so an attacker can craft two inputs with the same legacy checksum. Fix regardless of quantum.",
+     "migration": "Switch LegacyChecksum to sha256.Sum256 (crypto/sha256 is already imported). Note the return type changes from [16]byte to [32]byte, so update callers and any stored checksums - version the format rather than comparing old and new values.",
+     "patch": "return sha256.Sum256(b)"
+    },
+    {
+     "findingId": "F020",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "SHA-1 is collision-broken classically and should not be used for fingerprints, which are typically relied on for integrity or deduplication.",
+     "migration": "Replace sha1.New() with sha256.New() (crypto/sha256 already imported) and version the fingerprint format if values are persisted.",
+     "patch": "h := sha256.New()"
+    },
+    {
+     "findingId": "F021",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "crypto/des TripleDES has a 64-bit block vulnerable to Sweet32 and is deprecated; no mode or authentication is specified here either.",
+     "migration": "Use crypto/aes with cipher.NewGCM (add \"crypto/aes\" and \"crypto/cipher\" imports), 32-byte keys and a fresh 12-byte nonce per message, storing the GCM tag with the ciphertext.",
+     "patch": "block, err := aes.NewCipher(key)\n\tif err != nil {\n\t\treturn err\n\t}\n\t_, err = cipher.NewGCM(block)\n\treturn err  // add \"crypto/aes\" and \"crypto/cipher\" imports"
+    },
+    {
+     "findingId": "F022",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "JWTs are signed with RS256, so a CRQC can forge a token for any `sub` - a full authentication bypass. Forgery needs the quantum computer at attack time, hence P1 rather than P0.",
+     "migration": "jsonwebtoken supports only RSA/ECDSA/HMAC algorithms, so this needs a library change: move issuance to a JOSE library that implements ML-DSA (verify ML-DSA-65 support in your pinned `jose` version) or dual-sign during the transition. Also note the signing key is a long-lived PEM in keys/ - plan rotation and distribution of the new public key."
+    },
+    {
+     "findingId": "F023",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "verifyToken accepts ES256, so a CRQC-forged ECDSA token would be trusted. Separately, this call site is buggy today: issueToken signs with RS256 while verifyToken only allows ES256, so freshly issued tokens will not verify - fix that regardless of PQC.",
+     "migration": "Move verification to ML-DSA-65 with the same library used for issuance, and make the accepted `algorithms` list match exactly what issueToken signs with. Pin the algorithm server-side (never read it from the token header)."
+    },
+    {
+     "findingId": "F024",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "Signer::newKeyPair() creates the RSA keypair behind signInvoice() (and possibly sealForBank() key transport). RSA signing keys are forgeable post-quantum and invoices are long-lived legal records, so the trust anchor needs lead time.",
+     "migration": "Confirm the key's role first. If it only signs invoices: ML-DSA-65 - note openssl_pkey_new has no ML-DSA key type in stock OpenSSL 3.x, so you need a PQ-enabled provider (e.g. oqs-provider) or a PHP ML-DSA library, and should verify what your platform actually supports before committing. If it is also the recipient key for sealForBank() (F026), that use is P0 and requires ML-KEM-768 instead."
+    },
+    {
+     "findingId": "F025",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "openssl_sign with OPENSSL_ALGO_SHA1 produces collision-forgeable signatures today (chosen-prefix collisions on SHA-1). This is classically broken, independent of the quantum-vulnerable RSA layer tracked in F024.",
+     "migration": "Switch to OPENSSL_ALGO_SHA256 immediately and re-issue outstanding signatures; the move from RSA to ML-DSA for the same call site is tracked in F024.",
+     "patch": "openssl_sign($xml, $signature, $privateKey, OPENSSL_ALGO_SHA256);"
+    },
+    {
+     "findingId": "F026",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "openssl_public_encrypt with PKCS#1 OAEP is key transport to the bank: sealed payment data captured today can be decrypted once a CRQC exists.",
+     "migration": "Replace with ML-KEM-768 encapsulation to the bank's ML-KEM public key, hybridised with the existing ECDH/X25519 secret via HKDF-SHA-256, then wrap the payload with AES-256-GCM. This needs a PQ-capable OpenSSL (e.g. oqs-provider) or a PHP ML-KEM library, and must be agreed with the bank - start that conversation now since it is an external dependency."
+    },
+    {
+     "findingId": "F027",
+     "priority": "P2",
+     "replacement": "password-hash",
+     "parameterSet": "Argon2id",
+     "hybrid": false,
+     "why": "Unsalted MD5 is a fast hash: any read of the user table yields passwords crackable at GPU speed. Never use a fast hash for password storage - broken today, nothing to do with quantum.",
+     "migration": "Use PHP's built-in password_hash($password, PASSWORD_ARGON2ID) with password_verify() and password_needs_rehash() on login (PASSWORD_BCRYPT if Argon2id is unavailable on your build). Existing MD5 digests must be force-reset or transparently upgraded on next successful login.",
+     "patch": "return password_hash($password, PASSWORD_ARGON2ID);"
+    },
+    {
+     "findingId": "F028",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "documentId() uses SHA-1; if the value is ever relied on for uniqueness or integrity, chosen-prefix collisions let two distinct documents share an id. If it is a purely opaque label the risk is low, but SHA-1 should not be used either way.",
+     "migration": "Use hash('sha256', $doc) - the same class already does this in contentDigest(). Prefix persisted ids with a version tag so old and new values are distinguishable.",
+     "patch": "return hash('sha256', $doc);"
+    },
+    {
+     "findingId": "F029",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "des-ede3-cbc is deprecated 3DES with 64-bit blocks (Sweet32), and CBC gives no integrity protection, so archives can be tampered with undetected.",
+     "migration": "Move to openssl_encrypt with 'aes-256-gcm', a 32-byte key, a fresh 12-byte nonce per record, and bind the authentication tag to the stored ciphertext (the $tag argument is passed by reference). Re-encrypt existing archives.",
+     "patch": "return openssl_encrypt($data, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);  // persist $tag and a per-record nonce"
+    },
+    {
+     "findingId": "F030",
+     "priority": "P3",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "AES-128 is not broken, but CNSA 2.0 alignment calls for AES-256, and CBC mode here is unauthenticated - this is hardening rather than an urgent exposure.",
+     "migration": "Upgrade to 'aes-256-gcm' with 32-byte keys and a per-record 12-byte nonce, storing the tag with the ciphertext (same change as F029). Rotate the export key to 256 bits.",
+     "patch": "return openssl_encrypt($data, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);  // 32-byte key, persist $tag"
+    },
+    {
+     "findingId": "F031",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "apiToken() signs JWTs with RS256; a CRQC forges tokens for any claim set. Token lifetimes are short, so this follows the P0 transport items, but the signing key distribution needs lead time.",
+     "migration": "firebase/php-jwt does not implement ML-DSA. Either dual-sign (RS256 plus a PQ signature) until a PQ-capable JOSE library is available for PHP, or move to one that supports the ML-DSA algorithm identifiers - verify what your pinned library actually supports rather than assuming. The key passed in here must also become an ML-DSA key (see F024)."
+    },
+    {
+     "findingId": "F032",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "makeServiceKeys() generates a service RSA-2048 keypair. The use is not visible in this file (the name suggests signing/identity), so it is rated P1 per the unknown-usage rule - if it turns out to wrap data keys it is P0 with ML-KEM-768.",
+     "migration": "node:crypto does not expose ML-DSA key generation on the Node versions I can confirm - use a vetted package such as @noble/post-quantum (ml_dsa65) or a native addon, and verify support in your pinned Node release before committing. The existing PEMs must be replaced, so introduce key ids and rotation at the same time."
+    },
+    {
+     "findingId": "F033",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "makeDeviceKeys() generates a P-256 EC keypair for devices; ECDSA is quantum-forgeable and device identity keys are long-lived, so replacement needs lead time across the fleet.",
+     "migration": "Generate ML-DSA-65 device keys with a vetted JS implementation (@noble/post-quantum ml_dsa65, or node:crypto once ML-DSA lands in your pinned release) and plan device re-provisioning. If these EC keys are in fact used for ECDH, the correct target is ML-KEM-768 / P0."
+    },
+    {
+     "findingId": "F034",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "crypto.createECDH('prime256v1').computeSecret() derives a session secret from an ECDH exchange - recorded traffic is harvest-now-decrypt-later.",
+     "migration": "Replace with ML-KEM-768 encapsulation hybridised with the existing X25519/ECDH secret via HKDF-SHA-256. Verify what your Node release ships: ML-KEM is not available in node:crypto across all supported versions, so a vetted package (@noble/post-quantum ml_kem768 plus @noble/curves for X25519) may be needed."
+    },
+    {
+     "findingId": "F035",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "createDiffieHellman(2048) is finite-field key agreement: Shor recovers the private exponent, so every session key derived from a recorded handshake is recoverable later.",
+     "migration": "Delete legacyDh() and use ML-KEM-768 encapsulation (hybridised with X25519) instead. Note the 2048-bit MODP group is also only ~112-bit classical security, so there is no reason to keep it."
+    },
+    {
+     "findingId": "F036",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "wrapDataKey() uses RSA-OAEP publicEncrypt to wrap a symmetric data key. Wrapped keys captured today can be unwrapped once a CRQC exists, which exposes everything those data keys protect.",
+     "migration": "Replace the RSA-OAEP wrap with ML-KEM-768 encapsulation of the data key, combined with the classical key exchange during the transition, and wrap the data key itself with AES-256-GCM. Re-wrap any data keys currently stored under RSA-OAEP."
+    },
+    {
+     "findingId": "F037",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "MD5 here is only a cache key, so this is low risk - not a security control. Still, collisions are trivial to construct, and if cache inputs are attacker-influenced collisions become a cache-poisoning vector.",
+     "migration": "Use sha256 (one line). If throughput matters and the value is genuinely non-security, a non-cryptographic hash such as xxhash or BLAKE3 is also acceptable - but confirm inputs are not attacker-controllable.",
+     "patch": "return crypto.createHash('sha256').update(input).digest('hex');"
+    },
+    {
+     "findingId": "F038",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "des-ede3-cbc has 64-bit blocks (Sweet32) and no authentication. encryptModern() in the same file already shows the correct AES-256-GCM pattern.",
+     "migration": "Switch to createCipheriv('aes-256-gcm', key, iv) with a 32-byte key and a fresh 12-byte random nonce, and store cipher.getAuthTag() alongside the ciphertext - copy the encryptModern() helper rather than adding a third pattern.",
+     "patch": "const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);  // 32-byte key, 12-byte random nonce, store cipher.getAuthTag()"
+    },
+    {
+     "findingId": "F039",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "WebCrypto ECDH P-384 key agreement for deriveBits is quantum-vulnerable key establishment: traffic protected by the derived key is harvest-now-decrypt-later.",
+     "migration": "WebCrypto does not broadly ship an ML-KEM algorithm yet (check your target browsers and Node versions). Until it does, use a JS implementation (@noble/post-quantum ml_kem768) for encapsulation and combine its shared secret with the existing P-384 ECDH secret via HKDF-SHA-256, keeping ECDH as the hybrid half."
+    },
+    {
+     "findingId": "F040",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "rsaKeys() generates a 2048-bit RSA keypair whose role is not visible in this file, so it is rated P1 per the unknown-usage rule. If it feeds agreement() or keyTransport() it is P0 and needs ML-KEM-768.",
+     "migration": "JDK 24 delivers ML-DSA in SunJCE (JEP 497) as KeyPairGenerator.getInstance(\"ML-DSA\") - verify your JDK level. On JDK 21/17 LTS use BouncyCastle bcprov 1.78+ which provides ML-DSA. Generate ML-DSA-65 keys."
+    },
+    {
+     "findingId": "F041",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "KeyPairGenerator.getInstance(\"EC\") without initialize() leaves the curve to the provider default (SunEC resolves to 256-bit), and EC keys are quantum-vulnerable. The intended use is not determinable here, so P1.",
+     "migration": "First make the purpose explicit, then move to ML-DSA-65 for signing (or ML-KEM-768 if these keys feed agreement()). Independently of PQC, always call kpg.initialize(new ECGenParameterSpec(\"secp384r1\")) instead of relying on the provider default."
+    },
+    {
+     "findingId": "F042",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "KeyAgreement.getInstance(\"ECDH\") is the key establishment primitive itself - anything encrypted under the derived keys and recorded today is decryptable once a CRQC exists.",
+     "migration": "Use javax.crypto.KEM with \"ML-KEM\" (JDK 24, JEP 496) or BouncyCastle's ML-KEM to encapsulate, combining the shared secret with the existing ECDH secret via HKDF-SHA-256 for the hybrid. Verify provider/JDK availability before coding the switch."
+    },
+    {
+     "findingId": "F043",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "SHA1withRSA is a quantum-forgeable signature, and the SHA-1 digest underneath it is already collision-broken today (see F044). Both problems must be fixed.",
+     "migration": "Move to ML-DSA via Signature.getInstance(\"ML-DSA\") on JDK 24+ (JEP 497) or BouncyCastle on older JDKs. Existing signatures have to be re-issued; keep SHA-1 verification only long enough to validate historic signatures (see F044 for the immediate fix)."
+    },
+    {
+     "findingId": "F044",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "The SHA-1 digest inside SHA1withRSA is collision-forgeable classically today (chosen-prefix collisions) - fix regardless of quantum. The RSA layer on the same line is tracked in F043.",
+     "migration": "Switch to SHA256withRSA immediately; the signature scheme migration to ML-DSA is tracked in F043 so the two changes can land together.",
+     "patch": "return Signature.getInstance(\"SHA256withRSA\");"
+    },
+    {
+     "findingId": "F045",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "SHA256withECDSA is used for device signatures; a CRQC can forge them, and device identity keys are long-lived so replacement needs lead time.",
+     "migration": "Use Signature.getInstance(\"ML-DSA\") on JDK 24+ or BouncyCastle, with ML-DSA-65 device keys (see F041). Plan dual-signing and device re-provisioning; SLH-DSA if these signatures must remain verifiable for decades."
+    },
+    {
+     "findingId": "F046",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "RSA/ECB/OAEPWithSHA-256AndMGF1Padding is key transport: ciphertext recorded today is decryptable once a CRQC exists - harvest-now-decrypt-later.",
+     "migration": "Replace with ML-KEM encapsulation via javax.crypto.KEM (\"ML-KEM\", JDK 24 / JEP 496) or BouncyCastle's ML-KEM, hybridised with the existing ECDH secret through HKDF-SHA-256, and encrypt the payload with AES-256-GCM. Re-issue anything already sealed under RSA-OAEP."
+    },
+    {
+     "findingId": "F047",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "DESede/CBC/PKCS5Padding uses 3DES with 64-bit blocks (Sweet32) and CBC has no integrity protection, so ciphertext can be tampered with undetected.",
+     "migration": "Use Cipher.getInstance(\"AES/GCM/NoPadding\") with a 32-byte key, a fresh 12-byte random IV per message and a GCMParameterSpec(128, iv), storing the tag with the ciphertext.",
+     "patch": "return Cipher.getInstance(\"AES/GCM/NoPadding\");  // 32-byte key, 12-byte IV, GCMParameterSpec(128, iv)"
+    },
+    {
+     "findingId": "F048",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "MD5 is collision-broken and unsuitable as an integrity checksum - an attacker can craft two inputs with the same digest and call it a match. Broken today, independent of quantum.",
+     "migration": "Use SHA-256 - the digest() method in the same class already returns MessageDigest.getInstance(\"SHA-256\"). If checksums are persisted, version the format.",
+     "patch": "return MessageDigest.getInstance(\"SHA-256\");"
+    },
+    {
+     "findingId": "F049",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "DH key generation for key agreement: Shor recovers the DH private key, so every secret derived from it is decryptable later. The modulus is also provider-default, i.e. not explicitly controlled.",
+     "migration": "Replace the DH agreement with ML-KEM-768 encapsulation via javax.crypto.KEM (\"ML-KEM\", JDK 24 / JEP 496) or BouncyCastle, hybridised with the classical ECDH secret using HKDF-SHA-256. Do not keep DH as a fallback."
+    },
+    {
+     "findingId": "F050",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "webhookKeys is an Ed25519 keypair used by signPayload()/checkPayload(): a CRQC could forge webhook payloads and have them trusted. Note the key is generated at module import rather than persisted, so every process restart rotates it - confirm that is intentional.",
+     "migration": "Sign webhooks with ML-DSA-65. node:crypto does not expose ML-DSA on all supported releases (verify your Node version); otherwise use @noble/post-quantum (ml_dsa65) with a persisted key in a secret store. Add a key id header and dual-verify so receivers can migrate without a flag day."
+    },
+    {
+     "findingId": "F051",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65 (SLH-DSA-SHA2-128s if this is a long-lived root)",
+     "hybrid": false,
+     "why": "partnerSigningKey() generates an RSA-PSS-4096 signing key for external partners. RSA-PSS-4096 is classically strong, but this is a partner root of trust, so the replacement needs lead time even though forgery requires a CRQC.",
+     "migration": "Move to ML-DSA-65, or SLH-DSA-SHA2-128s if the partner root must stay verifiable for decades. WebCrypto has no broadly shipped ML-DSA; use @noble/post-quantum or node:crypto once ML-DSA is in your pinned release. Distribute the new public key to partners with an overlap period where both signatures verify. Also note crypto.subtle is used here without being imported."
+    }
+   ],
+   "steps": 11,
+   "toolCalls": {
+    "scan_repo": 1,
+    "list_findings": 1,
+    "get_finding_context": 22,
+    "record_recommendations": 5,
+    "finish": 1
+   },
+   "tokens": {
+    "input": 312859,
+    "output": 30757,
+    "reasoning": 14205
+   },
+   "ms": 101911,
+   "score": {
+    "scored": 51,
+    "coverage": 1,
+    "accuracy": 1,
+    "hndlBeforeSignatures": 1,
+    "hndlAsP0": 1,
+    "hybridOnHndl": 1,
+    "passwords": "2/2",
+    "errors": []
+   }
+  },
+  {
+   "summary": "All 51 findings across the 8 files now have exactly one recommendation: 17 P0, 15 P1, 18 P2 and 1 P3. The P0 backlog is harvest-now-decrypt-later exposure and is concentrated in key exchange and key transport: classical TLS curve preferences in internal/tlsutil/tls.go (the file already contains a working ModernConfig using tls.X25519MLKEM768, so that fix is nearly free), ECDH/X25519/DH agreement in the Python, JS and Java payment and session paths, and four RSA-OAEP encryption sites (payments.py, Signer.php, keys.js, Crypto.java) that seal card tokens and data keys today. P1 covers the signing and root-of-trust layer - the RSA/ECDSA/EdDSA keys, RS256/ES256 JWTs, and the 4096-bit RSA-PSS partner key - which needs the longest lead time because partners and verifiers must publish new keys before the old ones can be retired. P2 is the classical debt that should be fixed regardless of quantum timelines: MD5 and SHA-1 hashes, 3DES-DES-ECB ciphers, and two unsalted MD5 password hashes that should move to Argon2id immediately. Two things worth flagging beyond the scan: src/auth/jwt.ts signs with RS256 but verifies only ES256 (a live bug that should be fixed before any PQC work touches that file), and Crypto.java's fromConfig() loads a key algorithm from configuration, which can silently reintroduce weak primitives after the migration - both deserve an explicit guard.",
+   "findings": [
+    {
+     "id": "F001",
+     "file": "app/legacy_crypto.py",
+     "line": 6,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 1024,
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "RSA-1024 is already breakable classically",
+     "snippet": "return RSA.generate(1024)"
+    },
+    {
+     "id": "F002",
+     "file": "app/legacy_crypto.py",
+     "line": 10,
+     "family": "DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return DES.new(key, DES.MODE_ECB)"
+    },
+    {
+     "id": "F003",
+     "file": "app/legacy_crypto.py",
+     "line": 14,
+     "family": "DSA",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return DSA.generate(2048)"
+    },
+    {
+     "id": "F004",
+     "file": "app/legacy_crypto.py",
+     "line": 19,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return hashlib.md5(password.encode()).hexdigest()"
+    },
+    {
+     "id": "F005",
+     "file": "app/payments.py",
+     "line": 15,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return rsa.generate_private_key(public_exponent=65537, key_size=2048)"
+    },
+    {
+     "id": "F006",
+     "file": "app/payments.py",
+     "line": 21,
+     "family": "RSA",
+     "variant": "RSA-OAEP",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None),"
+    },
+    {
+     "id": "F007",
+     "file": "app/payments.py",
+     "line": 26,
+     "family": "EC",
+     "use": "keygen",
+     "curve": "SECP384R1",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return ec.generate_private_key(ec.SECP384R1())"
+    },
+    {
+     "id": "F008",
+     "file": "app/payments.py",
+     "line": 30,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return private_key.exchange(ec.ECDH(), peer_public_key)"
+    },
+    {
+     "id": "F009",
+     "file": "app/payments.py",
+     "line": 34,
+     "family": "ECDH",
+     "variant": "X25519",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return X25519PrivateKey.generate()"
+    },
+    {
+     "id": "F010",
+     "file": "app/payments.py",
+     "line": 38,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return hashlib.sha1(data).hexdigest()"
+    },
+    {
+     "id": "F011",
+     "file": "app/payments.py",
+     "line": 47,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return Cipher(algorithms.TripleDES(key), modes.CBC(iv))"
+    },
+    {
+     "id": "F012",
+     "file": "app/payments.py",
+     "line": 51,
+     "family": "ECDSA",
+     "variant": "ES256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return jwt.encode(claims, key, algorithm=\"ES256\")"
+    },
+    {
+     "id": "F013",
+     "file": "internal/tlsutil/tls.go",
+     "line": 22,
+     "family": "ECDH",
+     "variant": "X25519",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "tls.X25519,"
+    },
+    {
+     "id": "F014",
+     "file": "internal/tlsutil/tls.go",
+     "line": 23,
+     "family": "ECDH",
+     "variant": "P-256",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "tls.CurveP256,"
+    },
+    {
+     "id": "F015",
+     "file": "internal/tlsutil/tls.go",
+     "line": 33,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return rsa.GenerateKey(rand.Reader, 2048)"
+    },
+    {
+     "id": "F016",
+     "file": "internal/tlsutil/tls.go",
+     "line": 37,
+     "family": "ECDSA",
+     "use": "signature",
+     "curve": "P256",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return ecdsa.GenerateKey(elliptic.P256(), rand.Reader)"
+    },
+    {
+     "id": "F017",
+     "file": "internal/tlsutil/tls.go",
+     "line": 41,
+     "family": "EdDSA",
+     "variant": "Ed25519",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return ed25519.GenerateKey(rand.Reader)"
+    },
+    {
+     "id": "F018",
+     "file": "internal/tlsutil/tls.go",
+     "line": 45,
+     "family": "ECDH",
+     "variant": "X25519",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return ecdh.X25519().GenerateKey(rand.Reader)"
+    },
+    {
+     "id": "F019",
+     "file": "internal/tlsutil/tls.go",
+     "line": 53,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return md5.Sum(b)"
+    },
+    {
+     "id": "F020",
+     "file": "internal/tlsutil/tls.go",
+     "line": 57,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "h := sha1.New()"
+    },
+    {
+     "id": "F021",
+     "file": "internal/tlsutil/tls.go",
+     "line": 67,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "_, err := des.NewTripleDESCipher(key)"
+    },
+    {
+     "id": "F022",
+     "file": "src/auth/jwt.ts",
+     "line": 10,
+     "family": "RSA",
+     "variant": "RS256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return jwt.sign({ sub: userId }, privateKey, { algorithm: 'RS256', expiresIn: '15m' });"
+    },
+    {
+     "id": "F023",
+     "file": "src/auth/jwt.ts",
+     "line": 14,
+     "family": "ECDSA",
+     "variant": "ES256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return jwt.verify(token, publicKey, { algorithms: ['ES256'] });"
+    },
+    {
+     "id": "F024",
+     "file": "src/Billing/Signer.php",
+     "line": 13,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "'private_key_type' => OPENSSL_KEYTYPE_RSA,"
+    },
+    {
+     "id": "F025",
+     "file": "src/Billing/Signer.php",
+     "line": 19,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "openssl_sign($xml, $signature, $privateKey, OPENSSL_ALGO_SHA1);"
+    },
+    {
+     "id": "F026",
+     "file": "src/Billing/Signer.php",
+     "line": 25,
+     "family": "RSA",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "openssl_public_encrypt($data, $sealed, $bankPublicKey, OPENSSL_PKCS1_OAEP_PADDING);"
+    },
+    {
+     "id": "F027",
+     "file": "src/Billing/Signer.php",
+     "line": 31,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return md5($password);"
+    },
+    {
+     "id": "F028",
+     "file": "src/Billing/Signer.php",
+     "line": 36,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return sha1($doc);"
+    },
+    {
+     "id": "F029",
+     "file": "src/Billing/Signer.php",
+     "line": 47,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return openssl_encrypt($data, 'des-ede3-cbc', $key, 0, $iv);"
+    },
+    {
+     "id": "F030",
+     "file": "src/Billing/Signer.php",
+     "line": 52,
+     "family": "AES-128",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "low",
+     "note": "fine classically; CNSA 2.0 requires AES-256",
+     "snippet": "return openssl_encrypt($data, 'aes-128-cbc', $key, 0, $iv);"
+    },
+    {
+     "id": "F031",
+     "file": "src/Billing/Signer.php",
+     "line": 57,
+     "family": "RSA",
+     "variant": "RS256",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return JWT::encode($claims, $key, 'RS256');"
+    },
+    {
+     "id": "F032",
+     "file": "src/crypto/keys.js",
+     "line": 4,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {"
+    },
+    {
+     "id": "F033",
+     "file": "src/crypto/keys.js",
+     "line": 13,
+     "family": "EC",
+     "use": "keygen",
+     "curve": "P-256",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });"
+    },
+    {
+     "id": "F034",
+     "file": "src/crypto/keys.js",
+     "line": 17,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "const ecdh = crypto.createECDH('prime256v1');"
+    },
+    {
+     "id": "F035",
+     "file": "src/crypto/keys.js",
+     "line": 23,
+     "family": "DH",
+     "use": "key-exchange",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "const dh = crypto.createDiffieHellman(2048);"
+    },
+    {
+     "id": "F036",
+     "file": "src/crypto/keys.js",
+     "line": 28,
+     "family": "RSA",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return crypto.publicEncrypt({ key: recipientPublicKey, oaepHash: 'sha256' }, dataKey);"
+    },
+    {
+     "id": "F037",
+     "file": "src/crypto/keys.js",
+     "line": 32,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return crypto.createHash('md5').update(input).digest('hex');"
+    },
+    {
+     "id": "F038",
+     "file": "src/crypto/keys.js",
+     "line": 40,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "const cipher = crypto.createCipheriv('des-ede3-cbc', key, iv);"
+    },
+    {
+     "id": "F039",
+     "file": "src/crypto/keys.js",
+     "line": 50,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "curve": "P-384",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-384' }, true, ['deriveBits']);"
+    },
+    {
+     "id": "F040",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 10,
+     "family": "RSA",
+     "use": "keygen",
+     "keySize": 2048,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "KeyPairGenerator kpg = KeyPairGenerator.getInstance(\"RSA\");"
+    },
+    {
+     "id": "F041",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 16,
+     "family": "EC",
+     "use": "keygen",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return KeyPairGenerator.getInstance(\"EC\").generateKeyPair();"
+    },
+    {
+     "id": "F042",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 20,
+     "family": "ECDH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return KeyAgreement.getInstance(\"ECDH\");"
+    },
+    {
+     "id": "F043",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 24,
+     "family": "RSA",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return Signature.getInstance(\"SHA1withRSA\");"
+    },
+    {
+     "id": "F044",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 24,
+     "family": "SHA-1",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return Signature.getInstance(\"SHA1withRSA\");"
+    },
+    {
+     "id": "F045",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 28,
+     "family": "ECDSA",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "return Signature.getInstance(\"SHA256withECDSA\");"
+    },
+    {
+     "id": "F046",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 32,
+     "family": "RSA",
+     "use": "encryption",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return Cipher.getInstance(\"RSA/ECB/OAEPWithSHA-256AndMGF1Padding\");"
+    },
+    {
+     "id": "F047",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 36,
+     "family": "3DES",
+     "use": "cipher",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return Cipher.getInstance(\"DESede/CBC/PKCS5Padding\");"
+    },
+    {
+     "id": "F048",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 40,
+     "family": "MD5",
+     "use": "hash",
+     "quantumVulnerable": false,
+     "severity": "medium",
+     "note": "classically weak",
+     "snippet": "return MessageDigest.getInstance(\"MD5\");"
+    },
+    {
+     "id": "F049",
+     "file": "src/main/java/com/acme/Crypto.java",
+     "line": 48,
+     "family": "DH",
+     "use": "key-exchange",
+     "quantumVulnerable": true,
+     "severity": "critical",
+     "note": "harvest-now-decrypt-later: recorded traffic/ciphertext can be decrypted later",
+     "snippet": "return KeyPairGenerator.getInstance(\"DH\").generateKeyPair();"
+    },
+    {
+     "id": "F050",
+     "file": "src/webhooks/verify.ts",
+     "line": 3,
+     "family": "EdDSA",
+     "variant": "Ed25519",
+     "use": "signature",
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "export const webhookKeys = generateKeyPairSync('ed25519');"
+    },
+    {
+     "id": "F051",
+     "file": "src/webhooks/verify.ts",
+     "line": 11,
+     "family": "RSA",
+     "variant": "RSA-PSS",
+     "use": "signature",
+     "keySize": 4096,
+     "quantumVulnerable": true,
+     "severity": "high",
+     "snippet": "{ name: 'RSA-PSS', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },"
+    }
+   ],
+   "recommendations": [
+    {
+     "findingId": "F001",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "RSA-1024 partner key in a module that contains no encryption path, so I could not prove the consuming operation - per policy an undetermined keygen is P1 (if it turns out to wrap keys, escalate to P0 and use ML-KEM-768). Independent of quantum, RSA-1024 is factorable today, so this key must be rotated immediately.",
+     "migration": "Trace callers of old_partner_key() first. Signing -> replace with ML-DSA-65; key transport -> ML-KEM-768 (P0). pyca/cryptography does not expose ML-DSA in its stable API today, so use oqs-python (oqs.Signature('ML-DSA-65')) or an OpenSSL 3.5 binding, and confirm support in your pinned versions before committing. Delete RSA.generate(1024)."
+    },
+    {
+     "findingId": "F002",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "Single DES in ECB mode is broken classically (56-bit key, identical plaintext blocks produce identical ciphertext), so archived data is readable today regardless of quantum timelines.",
+     "migration": "In pycryptodome replace DES.new(key, DES.MODE_ECB) with Cipher(algorithms.AES(key32), modes.GCM(nonce12)) from pyca/cryptography and store the 16-byte tag alongside the ciphertext. This is not a one-line swap: the key length becomes 32 bytes and existing archives need a re-encryption job."
+    },
+    {
+     "findingId": "F003",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "DSA-2048 signing key: Shor's algorithm recovers the private key, allowing signature forgery; DSA is also disallowed for new use by FIPS 186-5 and many partners will reject it during PQC audits.",
+     "migration": "Replace old_signing_key() with ML-DSA-65 generation via oqs-python (oqs.Signature('ML-DSA-65')) or an OpenSSL 3.5 binding; dual-sign with the existing DSA key during the rollover, then retire it."
+    },
+    {
+     "findingId": "F004",
+     "priority": "P2",
+     "replacement": "password-hash",
+     "parameterSet": "Argon2id",
+     "hybrid": false,
+     "why": "Unsalted, single-round MD5 over passwords is cracked instantly on a leaked user table - this is a today-problem, not a quantum one.",
+     "migration": "Use argon2-cffi's PasswordHasher (Argon2id) and store its encoded string; keep the MD5 path only to verify and re-hash on next successful login.",
+     "patch": "from argon2 import PasswordHasher\n\nreturn PasswordHasher().hash(password)"
+    },
+    {
+     "findingId": "F005",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "merchant_key() generates the RSA keypair in the same module as encrypt_card_token(), which seals card tokens under RSA-OAEP. Ciphertext captured today is decryptable once a CRQC exists, so the keypair is harvest-now-decrypt-later material.",
+     "migration": "Generate ML-KEM-768 keypairs (oqs-python oqs.KeyEncapsulation('ML-KEM-768') or an OpenSSL 3.5 binding) and use a KEM+AEAD envelope instead of raw RSA-OAEP. During the transition keep a hybrid: combine the ML-KEM-768 shared secret with an X25519/ECDH secret through HKDF-SHA256. Confirm callers to see whether this keypair also signs; if so, split it into a separate ML-DSA-65 signing key."
+    },
+    {
+     "findingId": "F006",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "RSA-OAEP encryption of card tokens is directly harvest-now-decrypt-later: every ciphertext stored or transmitted today can be decrypted after the arrival of a CRQC.",
+     "migration": "Replace public_key.encrypt(token, padding.OAEP(...)) with ML-KEM-768 encapsulation producing a shared secret, then encrypt the token with AES-256-GCM under a key derived by HKDF-SHA256. Use oqs-python (oqs.KeyEncapsulation('ML-KEM-768')) or an OpenSSL 3.5 binding; run ML-KEM-768 alongside the existing RSA-OAEP path in hybrid form until all senders have migrated, and re-encrypt stored tokens."
+    },
+    {
+     "findingId": "F007",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "terminal_key() returns the P-384 key consumed by shared_secret() through private_key.exchange(ec.ECDH(), ...), so it is a key-agreement key - recorded sessions become decryptable later.",
+     "migration": "Move the key agreement to hybrid KEM: encapsulate an ML-KEM-768 key to the peer and derive SK = HKDF-SHA256(mlkem_shared || ecdh_shared). Use oqs-python for ML-KEM-768; keep the ECDH half only as the classical component of the hybrid."
+    },
+    {
+     "findingId": "F008",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "Raw ECDH shared secret over P-384: any recorded key exchange can be retroactively broken by Shor's algorithm, decrypting the traffic it protected.",
+     "migration": "Replace the bare exchange() with a KEM combiner: ML-KEM-768 encapsulation/decapsulation plus the existing ECDH secret, concatenated and fed to HKDF-SHA256. While here, note the current code returns raw secret bytes with no KDF - move it through HKDF as part of the same change. Use oqs-python or an OpenSSL 3.5 binding, and follow draft-ietf-hybrid-design / SP 800-56C for the combiner."
+    },
+    {
+     "findingId": "F009",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768",
+     "hybrid": true,
+     "why": "Ephemeral X25519 key generation for key agreement; the resulting shared secrets are harvest-now-decrypt-later exposed.",
+     "migration": "Adopt the X25519MLKEM768 hybrid: generate an ML-KEM-768 encapsulation key alongside the X25519 key and combine both shared secrets with HKDF-SHA256. The sibling Go service already uses crypto/mlkem (mlkem.GenerateKey768); in Python use oqs-python until cryptography/OpenSSL 3.5 exposes ML-KEM."
+    },
+    {
+     "findingId": "F010",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "SHA-1 receipt fingerprints are collision-prone with practical chosen-prefix attacks, so two different receipts can be made to share a fingerprint - a classical problem today.",
+     "migration": "Switch to SHA-256 (or SHA3-256) for receipt fingerprints; recompute stored fingerprints in a background job since 40-hex-char values will no longer match.",
+     "patch": "return hashlib.sha256(data).hexdigest()"
+    },
+    {
+     "findingId": "F011",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "TripleDES in CBC mode has a 64-bit block (Sweet32 birthday collisions), ~112-bit effective key strength, and no authentication - the vault is classically weak today.",
+     "migration": "Replace Cipher(algorithms.TripleDES(key), modes.CBC(iv)) with AES-256-GCM from pyca/cryptography (32-byte key, 12-byte random nonce, 16-byte tag), rotate the vault key and re-encrypt existing blobs."
+    },
+    {
+     "findingId": "F012",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "ES256 partner JWT signing: once a CRQC exists an attacker can derive the signing key and mint arbitrary partner tokens; JWTs stored or logged today are also forgeable in retrospect if they lack short expiry.",
+     "migration": "PyJWT ships no ML-DSA algorithm, so either emit the signature with oqs-python/CIRCL and wrap it in a JWS with a private or newly registered alg, or dual-sign (ES256 + ML-DSA-65) so verifiers can migrate independently. This needs partner coordination - start that conversation now, as roots of trust have long lead times."
+    },
+    {
+     "findingId": "F013",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768",
+     "hybrid": true,
+     "why": "ServerConfig advertises only classical curves, so every TLS session it terminates is harvest-now-decrypt-later exposed - and with MinVersion TLS 1.2 the whole server fleet negotiates classical-only key exchange.",
+     "migration": "The file already has ModernConfig() using tls.X25519MLKEM768 (Go 1.24+ stdlib, line 28-30) - point ServerConfig at the same curve list and raise MinVersion to tls.VersionTLS13 so the hybrid group is actually negotiated. Keep tls.X25519 behind the hybrid as the classical fallback.",
+     "patch": "\t\tMinVersion: tls.VersionTLS13,\n\t\tCurvePreferences: []tls.CurveID{\n\t\t\ttls.X25519MLKEM768, // hybrid ML-KEM-768 + X25519 (Go 1.24+)\n\t\t\ttls.X25519,\n\t\t},"
+    },
+    {
+     "findingId": "F014",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768",
+     "hybrid": true,
+     "why": "tls.CurveP256 is listed alongside tls.X25519 in the same classical-only CurvePreferences slice, so P-256 key agreement is offered to TLS 1.2/1.3 clients and is harvest-now-decrypt-later exposed.",
+     "migration": "Same block as F013: drop P-256 from the preferred list once tls.X25519MLKEM768 and tls.X25519 are in place. Retain P-256 only if you must interop with legacy clients, and document a sunset date - do not leave it as a peer of the classical curves."
+    },
+    {
+     "findingId": "F015",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "rsa.GenerateKey(2048) backs SigningKey(), so this is a signature key: RSA forgery becomes feasible once a CRQC exists, and anything signed with it today stays forgeable in retrospect.",
+     "migration": "Go's stdlib has no ML-DSA (crypto/mlkem at line 10 covers KEM only). Use github.com/cloudflare/circl/sign/mldsa/mldsa65 (mldsa65.GenerateKey(rand.Reader)) - verify the pinned CIRCL version supports the FIPS 204 final parameter sets - and dual-sign during the rollover so verifiers can add the new public key first."
+    },
+    {
+     "findingId": "F016",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "DeviceKey() generates an ECDSA P-256 key used for device signatures; a CRQC recovers the private key and can forge device attestations.",
+     "migration": "Replace ecdsa.GenerateKey(elliptic.P256(), rand.Reader) with mldsa65.GenerateKey(rand.Reader) from github.com/cloudflare/circl/sign/mldsa/mldsa65 (verify the pinned version's FIPS 204 parameter sets). If the device key is burned into firmware or provisioned for years, evaluate SLH-DSA (FIPS 205) via CIRCL sign/slhdsa instead, since signature size matters less than longevity there."
+    },
+    {
+     "findingId": "F017",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "ed25519.GenerateKey backs WebhookKey(), a signing key for webhook authentication; forgeries become possible once a CRQC exists and any webhook signed today stays forgeable afterwards.",
+     "migration": "Move to ML-DSA-65 via github.com/cloudflare/circl/sign/mldsa/mldsa65. Because webhook keys are shared with partner systems, publish the new ML-DSA public key first and dual-sign (Ed25519 + ML-DSA-65) for a defined overlap window before retiring Ed25519. If this is a long-lived trust anchor rather than a rotatable webhook key, prefer SLH-DSA."
+    },
+    {
+     "findingId": "F018",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "X25519MLKEM768",
+     "hybrid": true,
+     "why": "EphemeralKey() produces the X25519 key used for ephemeral key agreement; every session it protects is harvest-now-decrypt-later exposed.",
+     "migration": "Pair the existing ecdh.X25519() key with an ML-KEM-768 encapsulation key and derive keys from HKDF-SHA256(mlkem_shared || x25519_shared) - the same construction tls.X25519MLKEM768 uses. Go's stdlib crypto/mlkem is already imported and used at line 48 (mlkem.GenerateKey768()), so no new dependency is needed."
+    },
+    {
+     "findingId": "F019",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "MD5 checksums are collision-prone and broken today; if LegacyChecksum() is ever used to validate content integrity, a collision lets tampered data pass.",
+     "migration": "Switch to sha256.Sum256 and change the return type from [16]byte to [32]byte; update callers and any persisted checksum column/format.",
+     "patch": "return sha256.Sum256(b) // signature becomes [32]byte"
+    },
+    {
+     "findingId": "F020",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "SHA-1 fingerprints are vulnerable to practical chosen-prefix collisions, so LegacyFingerprint() no longer provides a sound identity for content.",
+     "migration": "Swap sha1.New() for sha256.New() (already imported at line 14) and recompute stored fingerprints.",
+     "patch": "h := sha256.New()"
+    },
+    {
+     "findingId": "F021",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "des.NewTripleDESCipher is classically weak (64-bit block, ~112-bit effective key, sweet32 birthday attacks) and gives no integrity protection.",
+     "migration": "Replace with crypto/aes + crypto/cipher.NewGCM using a 32-byte key and 12-byte random nonce, and re-encrypt any data produced by the 3DES path. The key size change means key provisioning must be updated too, so this is not a one-line patch."
+    },
+    {
+     "findingId": "F022",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "RS256 access tokens can be forged by anyone who can factor the RSA key with a CRQC. Separately, note the bug that issueToken signs with RS256 while verifyToken (line 14) only accepts ES256, so tokens minted here are not accepted by this same verifier.",
+     "migration": "First make sign and verify agree on one algorithm. For the PQ move, jsonwebtoken has no ML-DSA algorithm - sign with ML-DSA-65 from @noble/post-quantum (mldsa65) and emit a JWS carrying it, or dual-sign RS256 + ML-DSA-65 with a `crit` header so verifiers can roll over independently. Check whether your Node release exposes ML-DSA in node:crypto before adding the dependency."
+    },
+    {
+     "findingId": "F023",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "verifyToken() trusts ES256 signatures; once a CRQC exists an attacker can derive the EC private key and mint tokens this endpoint will accept. The algorithm allow-list here also disagrees with issuer (see F022).",
+     "migration": "Add ML-DSA-65 to the accepted `algorithms` list when the issuer starts signing with it and keep the allow-list explicit (never fall back to the token's own `alg` header). Align the accepted list with what issueToken produces as part of the same change."
+    },
+    {
+     "findingId": "F024",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "The RSA-2048 keypair created here is consumed by signInvoice() (openssl_sign), so it is a signing key: invoice signatures become forgeable once a CRQC exists.",
+     "migration": "PHP's openssl extension exposes no OPENSSL_KEYTYPE_* constant for ML-DSA, so plan either an FFI binding to OpenSSL 3.5 / liboqs or a signing sidecar service. Verify what your PHP and OpenSSL versions actually expose before choosing. In parallel, start the conversation with the bank and partner verifiers, since they must accept the new signature format before you can stop issuing RSA signatures."
+    },
+    {
+     "findingId": "F025",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "OPENSSL_ALGO_SHA1 signs invoices with a digest that has practical collision attacks, so signed XML can be manipulated while the signature still verifies - a classical problem today.",
+     "migration": "Move the digest to SHA-256 immediately (one-line change, check that verifiers accept it), then treat the RSA signature itself as a P1 post-quantum item under F024.",
+     "patch": "openssl_sign($xml, $signature, $privateKey, OPENSSL_ALGO_SHA256);"
+    },
+    {
+     "findingId": "F026",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "sealForBank() encrypts payment data with RSA PKCS#1 OAEP to the bank's public key; sealed payloads logged or stored today are decryptable after a CRQC arrives - textbook harvest-now-decrypt-later.",
+     "migration": "Introduce an ML-KEM-768 envelope for the payload (encapsulate to the bank's ML-KEM public key, then AES-256-GCM the data under an HKDF-SHA256-derived key). This is a bilateral change: agree a hybrid period in which the content is sealed with both RSA-OAEP and ML-KEM-768. PHP's openssl extension has no ML-KEM API, so expect an FFI binding to OpenSSL 3.5 / liboqs or a crypto service."
+    },
+    {
+     "findingId": "F027",
+     "priority": "P2",
+     "replacement": "password-hash",
+     "parameterSet": "Argon2id",
+     "hybrid": false,
+     "why": "Unsalted MD5 over passwords allows instant recovery of any leaked credential store. The function name says legacyPasswordHash, so treat the stored values as compromised and force resets where feasible.",
+     "migration": "Use PHP's built-in password_hash($password, PASSWORD_ARGON2ID) and verify with password_verify(); rehash on successful login using password_needs_rehash() so the MD5 path drains without a flag day.",
+     "patch": "return password_hash($password, PASSWORD_ARGON2ID);"
+    },
+    {
+     "findingId": "F028",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "documentId() uses raw SHA-1 as a document identifier; chosen-prefix collisions let two distinct documents share an id, which breaks id-based lookups and audit trails.",
+     "migration": "Use hash('sha256', $doc). The file already does this correctly in contentDigest() (line 42), so mirror that pattern.",
+     "patch": "return hash('sha256', $doc);"
+    },
+    {
+     "findingId": "F029",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "des-ede3-cbc is classically weak (64-bit block, sweet32 collisions, ~112-bit effective key) and CBC provides no authentication, so archives can be tampered with undetected.",
+     "migration": "Use AES-256-GCM: openssl_encrypt($data, 'aes-256-gcm', $key32, OPENSSL_RAW_DATA, $iv12, $tag) and store the 16-byte tag with the ciphertext. GCM is unauthenticated without the tag, so verify with hash_equals() on decrypt. The 24-byte 3DES key must become a 32-byte AES key - plan key rotation and re-encryption of existing archives."
+    },
+    {
+     "findingId": "F030",
+     "priority": "P3",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "AES-128-CBC is sound classically, but CNSA 2.0 requires AES-256, and CBC is unauthenticated - so this is hardening rather than an active weakness.",
+     "migration": "Move to aes-256-gcm with a 32-byte key and a stored 16-byte tag (and verify the tag with hash_equals). The flagged line becomes:",
+     "patch": "return openssl_encrypt($data, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);"
+    },
+    {
+     "findingId": "F031",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "JWT::encode with RS256 signs billing tokens with an RSA key; a CRQC can derive that key and mint arbitrary claims, so token authenticity does not survive the transition.",
+     "migration": "firebase/php-jwt supports only HMAC/RSA/ECDSA/EdDSA algorithms and has no ML-DSA support today, so plan a custom JWS layer (sign with ML-DSA-65 via liboqs/OpenSSL 3.5 FFI) or a JOSE library that ships ML-DSA. Dual-sign RS256 + ML-DSA-65 during rollout so RPs can add the new key gradually."
+    },
+    {
+     "findingId": "F032",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "makeServiceKeys() generates the RSA-2048 keypair in the same module as wrapDataKey(), which wraps data-encryption keys with RSA-OAEP - wrapped DEKs captured today are decryptable once a CRQC exists.",
+     "migration": "Replace RSA-OAEP key wrapping with ML-KEM-768 encapsulation plus AES-256-GCM for the wrapped key material. Check whether your Node release exposes ML-KEM in node:crypto; if not, use @noble/post-quantum (ml_kem768) and combine with the existing ECDH/X25519 secret via HKDF-SHA256 during the hybrid period. Confirm whether the same keypair is used for signing (makeServiceKeys is generic) and split off an ML-DSA-65 key if so."
+    },
+    {
+     "findingId": "F033",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "makeDeviceKeys() generates P-256 EC keys in a module whose sessionKeyAgreement() performs ECDH, so these keys protect recorded session traffic that can be decrypted later.",
+     "migration": "Migrate device key agreement to hybrid ML-KEM-768 + ECDH (combine both shared secrets with HKDF-SHA256). Use @noble/post-quantum ml_kem768 if your Node build has no ML-KEM in node:crypto. If some device keys are used for signing rather than agreement, those need ML-DSA-65 instead - split the two purposes."
+    },
+    {
+     "findingId": "F034",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "crypto.createECDH('prime256v1').computeSecret() is classic ECDH: every session key it derives is harvest-now-decrypt-later exposed.",
+     "migration": "Replace the bare ECDH agreement with an X25519MLKEM768-style hybrid: encapsulate ML-KEM-768 to the peer, derive the session key as HKDF-SHA256(mlkem_shared || ecdh_shared), and send both public values in the handshake. @noble/post-quantum covers the KEM side; also verify the peer public key is validated (on-curve / non-identity) since computeSecret does not do that for you."
+    },
+    {
+     "findingId": "F035",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "Finite-field Diffie-Hellman at 2048 bits is quantum-vulnerable key exchange whose recorded exchanges can be broken retroactively; it is also weaker classically than a 3072-bit or larger group.",
+     "migration": "Do not patch the DH group size - replace the mechanism. Use ML-KEM-768 combined with X25519 through HKDF-SHA256 (@noble/post-quantum ml_kem768), and delete legacyDh() once no peer still negotiates it. If a classical fallback is unavoidable, it must be X25519 in hybrid form, not a smaller DH group."
+    },
+    {
+     "findingId": "F036",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "crypto.publicEncrypt with oaepHash wraps data-encryption keys under RSA; every wrapped DEK stored or intercepted today becomes unwrappable once a CRQC exists, exposing the data it protects.",
+     "migration": "Replace the RSA-OAEP key wrap with ML-KEM-768 encapsulation: sender encapsulates to the recipient's ML-KEM public key, derives a KEK via HKDF-SHA256, and wraps the DEK with AES-256-GCM. Use @noble/post-quantum ml_kem768 (or node:crypto if your version provides ML-KEM), and keep RSA-OAEP as the classical hybrid component until all recipients can decapsulate. Re-wrap stored DEKs."
+    },
+    {
+     "findingId": "F037",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "cacheKey() is not a security use, so this is low risk - but MD5 collisions on attacker-influenced input can still cause cache-key collisions and cross-user cache poisoning, and MD5 trips every crypto inventory scan.",
+     "migration": "Switch to SHA-256; the file already uses it in contentHash() (line 36) so the change is trivial. Cache invalidation is the only side effect.",
+     "patch": "return crypto.createHash('sha256').update(input).digest('hex');"
+    },
+    {
+     "findingId": "F038",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "des-ede3-cbc is classically weak (64-bit block, sweet32, ~112-bit effective key) and unauthenticated, so legacy ciphertext can be forged or read today.",
+     "migration": "Replace with crypto.createCipheriv('aes-256-gcm', key32, iv12) and store the auth tag from cipher.getAuthTag(); the 24-byte 3DES key must become a 32-byte AES key, so plan key rotation and re-encryption of existing data."
+    },
+    {
+     "findingId": "F039",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "WebCrypto ECDH over P-384 drives key agreement, so anything derived from it is harvest-now-decrypt-later exposed. The key is also generated extractable:true, which is unnecessary exposure for a private agreement key.",
+     "migration": "WebCrypto does not yet expose ML-KEM, so generate an ML-KEM-768 keypair with @noble/post-quantum (ml_kem768) and combine its shared secret with the existing subtle ECDH deriveBits output via HKDF-SHA256. While editing, set extractable to false for the private key - nothing here needs to export it."
+    },
+    {
+     "findingId": "F040",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "rsaKeys() generates the RSA keypair in a class that also exposes keyTransport() using RSA/ECB/OAEPWithSHA-256AndMGF1Padding (line 32), so these keys are used for key transport - the highest harvest-now-decrypt-later risk.",
+     "migration": "Move to ML-KEM-768 via the BouncyCastle PQC provider (org.bouncycastle:bcprov-jdk18on; the BCPQC provider exposes ML-KEM key generation - verify the version you pin actually ships it) and switch the envelope to KEM + AES-256-GCM. Keep the RSA-OAEP path only as the classical hybrid half during rollout. If some keys from rsaKeys() are used only with legacySigner()/SHA256withECDSA-style signing, split those onto an ML-DSA-65 keypair."
+    },
+    {
+     "findingId": "F041",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "ecKeys() generates an EC keypair without even specifying a curve, and the same class performs ECDH via KeyAgreement.getInstance(\"ECDH\") (line 20), so these keys feed quantum-vulnerable key agreement.",
+     "migration": "Replace with ML-KEM-768 from the BouncyCastle PQC provider and combine with X25519/ECDH via HKDF-SHA256 during the hybrid period. Two extra fixes while you are here: pass an explicit ECGenParameterSpec when any EC key remains (relying on the provider default is how weak curves creep back in), and validate the algorithm name in fromConfig() at line 51-52 - a config-driven KeyPairGenerator can silently reintroduce RSA/DH."
+    },
+    {
+     "findingId": "F042",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "KeyAgreement.getInstance(\"ECDH\") performs classical ECDH, so every session key derived through it is decryptable in retrospect once a CRQC exists.",
+     "migration": "Use ML-KEM-768 (BouncyCastle PQC provider, or a JDK with a PQ provider if your runtime ships one - the stock JDK does not) for encapsulation and combine the resulting secret with the ECDH secret via HKDF-SHA256. Follow SP 800-56C for the combiner and keep the ECDH half as the classical component of the hybrid."
+    },
+    {
+     "findingId": "F043",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "SHA1withRSA is an RSA signature: a CRQC can derive the private key and forge signatures. The SHA-1 digest is separately broken today (tracked as F044).",
+     "migration": "Immediate stopgap: switch the algorithm string to SHA256withRSA so the digest is sound now. Then migrate the signature scheme itself to ML-DSA-65 via the BouncyCastle PQC provider's Signature implementation, dual-signing during the rollover so verifiers can adopt the new public key first.",
+     "patch": "return Signature.getInstance(\"SHA256withRSA\"); // stopgap; PQ target is ML-DSA-65"
+    },
+    {
+     "findingId": "F044",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "The SHA-1 half of SHA1withRSA is collision-broken today, so the signed content can be swapped while the signature still verifies - independent of quantum timelines.",
+     "migration": "Same one-line edit as F043: use SHA256withRSA (or SHA384withRSA) now, then replace the RSA signature with ML-DSA-65. Confirm every verifier accepts the new digest before shipping.",
+     "patch": "return Signature.getInstance(\"SHA256withRSA\");"
+    },
+    {
+     "findingId": "F045",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "SHA256withECDSA is a classical elliptic-curve signature; a CRQC recovers the signing key and forges signatures that this verifier will accept.",
+     "migration": "Replace with ML-DSA-65 through the BouncyCastle PQC provider (Signature.getInstance for ML-DSA - confirm the exact provider/algorithm naming in your pinned version). Run both signature checks in parallel during the transition so existing ECDSA-signed artifacts keep verifying until they expire."
+    },
+    {
+     "findingId": "F046",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "RSA/ECB/OAEPWithSHA-256AndMGF1Padding is public-key encryption used for key transport; anything transported under it today can be decrypted once a CRQC exists.",
+     "migration": "Replace the RSA-OAEP cipher with ML-KEM-768 encapsulation from the BouncyCastle PQC provider (verify the provider version ships ML-KEM), then protect the payload with AES-256-GCM under an HKDF-SHA256-derived key. Keep RSA-OAEP as the classical half of a hybrid ciphertext until every recipient can decapsulate."
+    },
+    {
+     "findingId": "F047",
+     "priority": "P2",
+     "replacement": "AES-256",
+     "parameterSet": "AES-256-GCM",
+     "hybrid": false,
+     "why": "DESede/CBC/PKCS5Padding is classically weak (64-bit block, sweet32 collisions, ~112-bit effective key) and lacks integrity protection.",
+     "migration": "Switch to AES/GCM/NoPadding with a 32-byte key and a fresh 12-byte IV per message, passing new GCMParameterSpec(128, iv). CBC padding and GCM nonces are not interchangeable, so the encrypt/decrypt call sites need updating along with the key material, plus a re-encryption pass for existing data.",
+     "patch": "return Cipher.getInstance(\"AES/GCM/NoPadding\");"
+    },
+    {
+     "findingId": "F048",
+     "priority": "P2",
+     "replacement": "SHA-2/3",
+     "parameterSet": "SHA-256",
+     "hybrid": false,
+     "why": "MessageDigest.getInstance(\"MD5\") is collision-broken today, so checksums() gives no integrity guarantee against a motivated attacker.",
+     "migration": "Use SHA-256 (already used in digest() at line 44); note the output length changes from 16 to 32 bytes, so update any stored checksums and comparisons.",
+     "patch": "return MessageDigest.getInstance(\"SHA-256\");"
+    },
+    {
+     "findingId": "F049",
+     "priority": "P0",
+     "replacement": "ML-KEM",
+     "parameterSet": "ML-KEM-768",
+     "hybrid": true,
+     "why": "dhKeys() generates finite-field DH keypairs for key exchange; the resulting sessions are harvest-now-decrypt-later exposed, and the code does not even pin the group, so provider defaults of unknown size apply.",
+     "migration": "Replace DH with ML-KEM-768 key generation from the BouncyCastle PQC provider, combined with X25519 through HKDF-SHA256 as the classical hybrid component. Delete dhKeys() rather than raising the group size - a stronger DH modulus is still quantum-vulnerable."
+    },
+    {
+     "findingId": "F050",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "webhookKeys signs outbound webhook payloads with Ed25519; a CRQC can recover the private key and forge webhooks that recipients (checkPayload) will accept.",
+     "migration": "Node's node:crypto does not expose ML-DSA in current releases, so use @noble/post-quantum (mldsa65) or a WASM binding to liboqs, and confirm support against your Node version first. Webhook verification lives in partner systems, so publish the ML-DSA public key and dual-sign (Ed25519 + ML-DSA-65) for a defined window before retiring Ed25519. The RSA-PSS key at line 11 is a separate item (F051)."
+    },
+    {
+     "findingId": "F051",
+     "priority": "P1",
+     "replacement": "ML-DSA",
+     "parameterSet": "ML-DSA-65",
+     "hybrid": false,
+     "why": "partnerSigningKey() generates a 4096-bit RSA-PSS partner signing keypair - it is a root of trust between organisations, and RSA signatures stop being trustworthy once a CRQC exists. Note the key is generated extractable:true, which a partner signing key should not be.",
+     "migration": "Use ML-DSA-65 from @noble/post-quantum (or a liboqs WASM binding), since crypto.subtle has no ML-DSA support in current Node. If this key is a long-lived partner trust anchor rather than a periodically rotated signing key, prefer SLH-DSA (FIPS 205, e.g. SLH-DSA-SHA2-128s) via the same route. Set extractable to false, and plan a dual-signing period because the partner must ship new verification keys."
+    }
+   ],
+   "steps": 11,
+   "toolCalls": {
+    "scan_repo": 1,
+    "list_findings": 1,
+    "get_finding_context": 19,
+    "record_recommendations": 4,
+    "finish": 1
+   },
+   "tokens": {
+    "input": 236252,
+    "output": 22747,
+    "reasoning": 11732
+   },
+   "ms": 84304,
+   "score": {
+    "scored": 51,
+    "coverage": 1,
+    "accuracy": 1,
+    "hndlBeforeSignatures": 1,
+    "hndlAsP0": 1,
+    "hybridOnHndl": 1,
+    "passwords": "2/2",
+    "errors": []
+   }
+  }
+ ]
+}
