@@ -1,0 +1,485 @@
+{
+ "description": "Every cryptographic usage an auditor would flag in this fixture. use: how the code uses it (decides HNDL priority). expect: acceptable replacement families. hard: needs more than pattern matching (algorithm comes from a variable).",
+ "findings": [
+  {
+   "file": "src/auth/jwt.ts",
+   "line": 10,
+   "family": "RSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/auth/jwt.ts",
+   "line": 14,
+   "family": "ECDSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 4,
+   "family": "RSA",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 13,
+   "family": "EC",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 17,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 23,
+   "family": "DH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 28,
+   "family": "RSA",
+   "use": "encryption",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 32,
+   "family": "MD5",
+   "use": "hash",
+   "expect": [
+    "SHA-2/3"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 40,
+   "family": "3DES",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 50,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/crypto/keys.js",
+   "line": 55,
+   "family": "RSA",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ],
+   "hard": true
+  },
+  {
+   "file": "src/webhooks/verify.ts",
+   "line": 3,
+   "family": "EdDSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/webhooks/verify.ts",
+   "line": 11,
+   "family": "RSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 15,
+   "family": "RSA",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 21,
+   "family": "RSA",
+   "use": "encryption",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 26,
+   "family": "EC",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 30,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 34,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 38,
+   "family": "SHA-1",
+   "use": "hash",
+   "expect": [
+    "SHA-2/3"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 47,
+   "family": "3DES",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  },
+  {
+   "file": "app/payments.py",
+   "line": 51,
+   "family": "ECDSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "app/legacy_crypto.py",
+   "line": 6,
+   "family": "RSA",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "app/legacy_crypto.py",
+   "line": 10,
+   "family": "DES",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  },
+  {
+   "file": "app/legacy_crypto.py",
+   "line": 14,
+   "family": "DSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "app/legacy_crypto.py",
+   "line": 19,
+   "family": "MD5",
+   "use": "password",
+   "expect": [
+    "password-hash"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 13,
+   "family": "RSA",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 19,
+   "family": "SHA-1",
+   "use": "signature",
+   "expect": [
+    "SHA-2/3",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 25,
+   "family": "RSA",
+   "use": "encryption",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 31,
+   "family": "MD5",
+   "use": "password",
+   "expect": [
+    "password-hash"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 36,
+   "family": "SHA-1",
+   "use": "hash",
+   "expect": [
+    "SHA-2/3"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 47,
+   "family": "3DES",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 52,
+   "family": "AES-128",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  },
+  {
+   "file": "src/Billing/Signer.php",
+   "line": 57,
+   "family": "RSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 10,
+   "family": "RSA",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 16,
+   "family": "EC",
+   "use": "keygen",
+   "expect": [
+    "ML-KEM",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 20,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 24,
+   "family": "RSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 24,
+   "family": "SHA-1",
+   "use": "signature",
+   "expect": [
+    "SHA-2/3",
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 28,
+   "family": "ECDSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 32,
+   "family": "RSA",
+   "use": "encryption",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 36,
+   "family": "3DES",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 40,
+   "family": "MD5",
+   "use": "hash",
+   "expect": [
+    "SHA-2/3"
+   ]
+  },
+  {
+   "file": "src/main/java/com/acme/Crypto.java",
+   "line": 48,
+   "family": "DH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 22,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 23,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 33,
+   "family": "RSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 37,
+   "family": "ECDSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 41,
+   "family": "EdDSA",
+   "use": "signature",
+   "expect": [
+    "ML-DSA"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 45,
+   "family": "ECDH",
+   "use": "key-exchange",
+   "expect": [
+    "ML-KEM"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 53,
+   "family": "MD5",
+   "use": "hash",
+   "expect": [
+    "SHA-2/3"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 57,
+   "family": "SHA-1",
+   "use": "hash",
+   "expect": [
+    "SHA-2/3"
+   ]
+  },
+  {
+   "file": "internal/tlsutil/tls.go",
+   "line": 67,
+   "family": "3DES",
+   "use": "cipher",
+   "expect": [
+    "AES-256"
+   ]
+  }
+ ]
+}
