@@ -1,0 +1,8 @@
+node_modules
+dist
+out
+coverage
+cbom.json
+.env*
+!.env.example
+.DS_Store

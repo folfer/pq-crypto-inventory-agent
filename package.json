@@ -1,0 +1,42 @@
+{
+  "name": "pq-crypto-inventory-agent",
+  "version": "0.1.0",
+  "description": "Cryptographic inventory for post-quantum migration: multi-language scanner, CycloneDX 1.6 CBOM, MCP server and an AI agent that prioritizes and explains findings.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "scan": "tsx src/cli.ts",
+    "mcp": "node src/mcp-server.ts",
+    "agent": "tsx src/run-agent.ts",
+    "eval:scanner": "tsx eval/scanner-eval.ts",
+    "eval:agent": "tsx eval/agent-eval.ts",
+    "eval:wild": "tsx eval/in-the-wild.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.123",
+    "@ai-sdk/deepseek": "^3.0.100",
+    "@ai-sdk/mcp": "^2.0.117",
+    "@ai-sdk/openai": "^4.0.138",
+    "@ai-sdk/openai-compatible": "^3.0.107",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ai": "7.1.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cyclonedx/cyclonedx-library": "^10.5.1",
+    "@types/node": "^24.19.5",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "ajv-formats-draft2019": "^1.6.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
